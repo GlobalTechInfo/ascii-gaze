@@ -10,11 +10,13 @@ Built for Windows Terminal and modern Windows CMD.
   <img src="docs/demo.gif" alt="ASCII playback of the bundled video">
 </p>
 
-<p align="center"><img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white"></p>
-<p align="center"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-green.svg"></p>
-<p align="center"><img alt="NumPy" src="https://img.shields.io/badge/NumPy-%3E%3D1.26-013243?logo=numpy&logoColor=white"></p>
-<p align="center"><img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-%3E%3D4.10-5C3EE8?logo=opencv&logoColor=white"></p>
-<p align="center"><img alt="Pillow" src="https://img.shields.io/badge/Pillow-%3E%3D10.1-yellow"></p>
+<p align="center">
+<img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white">
+<img alt="MIT License" src="https://img.shields.io/badge/License-MIT-green.svg">
+<img alt="NumPy" src="https://img.shields.io/badge/NumPy-%3E%3D1.26-013243?logo=numpy&logoColor=white">
+<img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-%3E%3D4.10-5C3EE8?logo=opencv&logoColor=white">
+<img alt="Pillow" src="https://img.shields.io/badge/Pillow-%3E%3D10.1-yellow">
+</p>
 
 ## Requirements
 
