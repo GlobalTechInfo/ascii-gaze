@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+dist
+build
+coverage
+pnpm-lock.yaml
+public/sample.mp4
+public/*.mp4
+public/*.gif
+public/*.webm

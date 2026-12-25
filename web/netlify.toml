@@ -1,0 +1,20 @@
+# Netlify build for the ASCII Gaze web studio.
+#
+# The app lives in the repo's `web/` subdirectory, so in the Netlify site
+# settings set "Build base directory" (or root directory) to `web` and this
+# file is picked up automatically. The package manager (pnpm) and version
+# come from the `packageManager` field in package.json.
+
+[build]
+  command = "pnpm install --frozen-lockfile && pnpm build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Unknown paths fall back to the app shell; real files win over the rule.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+  force = false
