@@ -21,9 +21,25 @@ const MIME: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".xml": "text/xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".wasm": "application/wasm",
   ".map": "application/json",
+};
+
+// Mirrors the production headers in vercel.json / netlify.toml so the local
+// preview exercises the exact CSP the deployed site ships with. The app only
+// ever loads its own assets plus blob: URLs it mints itself (canvas exports),
+// so `blob:` covers img/media/connect/worker sources.
+const SECURITY_HEADERS: Record<string, string> = {
+  "Content-Security-Policy":
+    "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; font-src 'self' data:; manifest-src 'self'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "X-Frame-Options": "DENY",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
 };
 
 createServer(async (req, res) => {
@@ -33,7 +49,7 @@ createServer(async (req, res) => {
 
     // Keep requests inside the export directory.
     if (!filePath.startsWith(OUT_DIR)) {
-      res.writeHead(403);
+      res.writeHead(403, SECURITY_HEADERS);
       res.end("Forbidden");
       return;
     }
@@ -52,8 +68,16 @@ createServer(async (req, res) => {
     const buf = await readFile(filePath);
     const ext = path.extname(filePath).toLowerCase();
     const headers: Record<string, string> = {
+      ...SECURITY_HEADERS,
       "Content-Type": MIME[ext] ?? "application/octet-stream",
-      "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=31536000, immutable",
+      // Only content-hashed build chunks are immutable; the HTML shell and
+      // public assets (og.png, sample.mp4, manifest) can change per deploy.
+      "Cache-Control":
+        ext === ".html"
+          ? "no-cache"
+          : url.pathname.startsWith("/_next/")
+            ? "public, max-age=31536000, immutable"
+            : "public, max-age=86400",
     };
 
     // Byte ranges so <video> can seek in sample.mp4.
@@ -74,7 +98,7 @@ createServer(async (req, res) => {
     res.writeHead(200, { ...headers, "Content-Length": String(buf.length) });
     res.end(buf);
   } catch {
-    res.writeHead(500);
+    res.writeHead(500, SECURITY_HEADERS);
     res.end("Internal Server Error");
   }
 }).listen(PORT, HOST, () => {

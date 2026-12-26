@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  reactStrictMode: true,
   /* Allow phone browsers reaching this dev server via the Tailscale IP
      (dev mode otherwise serves HTML but blocks the JS from that origin). */
   allowedDevOrigins: ["100.84.221.85"],

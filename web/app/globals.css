@@ -12,6 +12,8 @@
 html {
   color-scheme: dark;
   scroll-behavior: smooth;
+  /* Anchor targets clear the sticky site header. */
+  scroll-padding-top: 5.5rem;
 }
 
 body {
@@ -22,6 +24,7 @@ body {
     radial-gradient(900px 400px at 90% 0%, rgba(34, 211, 238, 0.06), transparent 60%), var(--bg);
   color: #f4f4f5;
   font-family:
+    var(--font-sans),
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -31,6 +34,20 @@ body {
     Arial,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 /* Slow ambient drift for the two background glows. */
@@ -166,6 +183,20 @@ input[type="range"] {
 * {
   scrollbar-width: thin;
   scrollbar-color: #3f3f46 transparent;
+}
+
+@media print {
+  header[data-site-header],
+  footer[data-site-footer] {
+    display: none;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  body::before {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

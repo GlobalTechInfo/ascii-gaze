@@ -44,7 +44,31 @@ pnpm start    # zero-dependency static server (tsx preview.ts), PORT=3000 by def
 
 ## Deploy
 
-Both platforms receive the same static `out/` build — no server code, no functions, no environment variables, no special headers.
+Both platforms receive the same static `out/` build — no server code and no functions.
+Platform config (`vercel.json` / `netlify.toml`) adds the same security headers (CSP,
+`nosniff`, referrer/permissions policy, HSTS) and immutable caching for `/_next/static/*`;
+`preview.ts` mirrors them locally so `pnpm start` exercises the shipped policy.
+
+### Production origin & SEO (one-time setup)
+
+Set **`NEXT_PUBLIC_SITE_URL`** in the hosting project's environment variables to the
+production origin (e.g. `https://your-domain.example`, no trailing slash) **before the
+first production build**. It drives `metadataBase`, canonical/OG/Twitter URLs,
+`robots.txt` and `sitemap.xml` (`lib/site.ts`). On Vercel, the production domain is
+picked up automatically when the env var is unset. Already covered without extra config:
+
+- Title/description/keywords, Open Graph + Twitter cards with a 1200×630 `og.png`,
+  canonical URL, robots directives — `app/layout.tsx`
+- `robots.txt`, `sitemap.xml`, `manifest.webmanifest` (PWA icons), favicons, theme color
+- JSON-LD: `WebSite` + `WebApplication` (`app/layout.tsx`), `FAQPage` generated from the
+  same FAQ rows the page renders (`app/page.tsx` ← `components/Docs.tsx`)
+- Semantic landing structure: sticky header/nav, hero, studio, features, how-it-works,
+  format comparison table, docs/FAQ, footer; skip-link, labelled sections, reduced-motion
+  and print styles
+
+Still to do in the hosting/Search Console accounts (cannot be coded in-repo): verify the
+domain in Google Search Console, submit `sitemap.xml`, and optionally add analytics —
+deliberately none is bundled, keeping the privacy promise ("no uploads") literal.
 
 ### Vercel
 
