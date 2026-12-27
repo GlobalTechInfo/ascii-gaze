@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { siteConfig } from "@/lib/site";
@@ -128,7 +129,10 @@ const jsonLd = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+// Explicit props type (not the generated global `LayoutProps`) so
+// `tsc --noEmit` passes on a fresh checkout before any `next build`
+// has generated `next-env.d.ts` / `.next/types` — CI runs typecheck first.
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body>
