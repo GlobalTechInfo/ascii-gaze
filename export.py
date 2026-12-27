@@ -1,4 +1,4 @@
-"""Save the ASCII rendering of a video to a .gif or .mp4 file."""
+"""Save the ASCII rendering of a video, image or text to a .gif, .mp4 or .png file."""
 import argparse
 import math
 import os
@@ -34,11 +34,33 @@ def draw(art, size, font, mono):
     return image
 
 
-def frames(video, fps, speed, width, mono, invert):
+def render_frame(frame, palette, width, mono, font, levels):
+    h, w = frame.shape[:2]
+    rows = max(1, round(h * width / w / 2))
+    os.environ["LINES"] = str(rows)
+    art, (_, _, size) = imissu.render(frame, palette, width, 2, levels, color=not mono)
+    return draw(art, size, font, mono)
+
+
+def _palette(invert):
     chars = CHARS[::-1] if invert else CHARS
-    palette = np.frombuffer(chars.encode("ascii"), dtype=np.uint8)[
+    return np.frombuffer(chars.encode("ascii"), dtype=np.uint8)[
         np.linspace(0, len(chars) - 1, 256).round().astype(int)
     ]
+
+
+def still_frames(frame, width, mono, invert, repeats=1):
+    """Yield the same still frame `repeats` times (image/text -> gif/mp4/png)."""
+    palette = _palette(invert)
+    font = ImageFont.load_default(size=10)
+    os.environ["COLUMNS"], os.environ["LINES"] = str(width), "1000"
+    levels = []
+    for _ in range(max(1, repeats)):
+        yield render_frame(frame, palette, width, mono, font, levels)
+
+
+def frames(video, fps, speed, width, mono, invert):
+    palette = _palette(invert)
     source_fps = video.get(cv2.CAP_PROP_FPS)
     if not math.isfinite(source_fps) or source_fps <= 0:
         source_fps = 30
@@ -55,17 +77,18 @@ def frames(video, fps, speed, width, mono, invert):
             read += 1
         if not ok:
             break
-        h, w = frame.shape[:2]
-        rows = max(1, round(h * width / w / 2))
-        os.environ["LINES"] = str(rows)
-        art, (_, _, size) = imissu.render(frame, palette, width, 2, levels, color=not mono)
-        yield draw(art, size, font, mono)
+        yield render_frame(frame, palette, width, mono, font, levels)
         written += 1
 
 
 def save_gif(images, path, fps):
     first, *rest = (image.quantize(64) for image in images)
     first.save(path, save_all=True, append_images=rest, duration=round(1000 / fps), loop=0, optimize=True)
+
+
+def save_png(images, path):
+    first = next(images)
+    first.save(path)
 
 
 def save_mp4(images, path, fps, source, with_audio):
@@ -87,33 +110,64 @@ def save_mp4(images, path, fps, source, with_audio):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", help="Output file ending in .gif or .mp4")
-    parser.add_argument("video", nargs="?", default=str(Path(__file__).with_name("video.mp4")))
+    parser.add_argument("output", help="Output file ending in .gif, .mp4 or .png")
+    parser.add_argument("input", nargs="?", help="Input video, image or .txt file (default: bundled video.mp4)")
+    parser.add_argument("--text", help="Render this text as ASCII art instead of a file")
+    parser.add_argument("--font-size", type=int, default=96, help="Block-letter size for --text / .txt (default 96)")
+    parser.add_argument("--duration", type=float, default=2, help="Seconds of still clip for image/text MP4 (default 2)")
     parser.add_argument("--width", type=int, default=100, help="Columns (default 100)")
     parser.add_argument("--fps", type=int, default=10, help="Output frame rate (default 10)")
-    parser.add_argument("--speed", type=float, default=1, help="Playback multiplier (default 1)")
+    parser.add_argument("--speed", type=float, default=1, help="Video playback multiplier (default 1)")
     parser.add_argument("--mono", action="store_true", help="Disable colors")
     parser.add_argument("--invert", action="store_true", help="Reverse brightness")
     args = parser.parse_args()
     kind = Path(args.output).suffix.lower()
-    if kind not in (".gif", ".mp4"):
-        parser.error("Output must end in .gif or .mp4.")
-    if args.width < 1 or args.fps < 1 or not (math.isfinite(args.speed) and args.speed > 0):
-        parser.error("Width, fps and speed must be positive.")
-    if Path(args.output).resolve() == Path(args.video).resolve():
-        parser.error("Output must differ from the input video.")
-    video = cv2.VideoCapture(args.video)
-    try:
-        if not video.isOpened():
-            raise SystemExit("Cannot read video. Check the file path and video format.")
-        images = frames(video, args.fps, args.speed, args.width, args.mono, args.invert)
-        if kind == ".gif":
-            save_gif(images, args.output, args.fps)
-        else:
-            save_mp4(images, args.output, args.fps, args.video, args.speed == 1)
-    finally:
-        video.release()
+    if kind not in (".gif", ".mp4", ".png"):
+        parser.error("Output must end in .gif, .mp4 or .png.")
+    if args.width < 1 or args.fps < 1 or args.font_size < 8 or not (math.isfinite(args.speed) and args.speed > 0) \
+            or not (math.isfinite(args.duration) and args.duration > 0):
+        parser.error("Width, fps, speed, font size and duration must be positive.")
+    if args.text is not None and args.input:
+        parser.error("Give either an input file or --text, not both.")
+    if args.text is not None and not args.text.strip():
+        parser.error("--text needs some text.")
+    if args.input and Path(args.output).resolve() == Path(args.input).resolve():
+        parser.error("Output must differ from the input file.")
+
+    def still_images(frame):
+        repeats = round(args.duration * args.fps) if kind == ".mp4" else 1
+        return still_frames(frame, args.width, args.mono, args.invert, repeats)
+
+    if args.text is not None:
+        images = still_images(imissu.text_frame(args.text, args.font_size))
+        _save(images, kind, args, source=None, with_audio=False)
+    elif args.input and Path(args.input).suffix.lower() == ".txt":
+        text = Path(args.input).read_text(encoding="utf-8", errors="replace")
+        if not text.strip():
+            raise SystemExit("That text file is empty.")
+        _save(still_images(imissu.text_frame(text, args.font_size)), kind, args, source=None, with_audio=False)
+    elif args.input and Path(args.input).suffix.lower() in imissu.IMAGE_EXTENSIONS:
+        _save(still_images(imissu.load_image_frame(args.input)), kind, args, source=None, with_audio=False)
+    else:
+        source = args.input or str(Path(__file__).with_name("video.mp4"))
+        video = cv2.VideoCapture(source)
+        try:
+            if not video.isOpened():
+                raise SystemExit("Cannot read video. Check the file path and video format.")
+            images = frames(video, args.fps, args.speed, args.width, args.mono, args.invert)
+            _save(images, kind, args, source=source, with_audio=args.speed == 1)
+        finally:
+            video.release()
     print(f"Saved {args.output}")
+
+
+def _save(images, kind, args, source, with_audio):
+    if kind == ".png":
+        save_png(images, args.output)
+    elif kind == ".gif":
+        save_gif(images, args.output, args.fps)
+    else:
+        save_mp4(images, args.output, args.fps, source, with_audio)
 
 
 if __name__ == "__main__":

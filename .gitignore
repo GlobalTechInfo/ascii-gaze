@@ -22,6 +22,7 @@ htmlcov/
 !.env.example
 
 # Node / Netlify / local tool caches
+node_modules/
 .netlify/
 .pnpm-store/
 *.log

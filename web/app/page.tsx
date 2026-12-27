@@ -136,7 +136,7 @@ export default function Home() {
               id="hero-heading"
               className="mt-6 text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-zinc-50 sm:text-5xl lg:text-[3.75rem]"
             >
-              Turn any video into{" "}
+              Turn video, images &amp; text into{" "}
               <span className="bg-gradient-to-r from-cyan-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
                 crisp ASCII art
               </span>
@@ -144,8 +144,8 @@ export default function Home() {
             </h1>
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-400 sm:text-lg sm:leading-8">
-              Drop a clip, dial in presets and character ramps with real-time Split comparison, copy any frame as text,
-              or export GIF, MP4, WebM, PNG, and sprite sheets — zero bytes ever uploaded.
+              Drop a clip, an image, or some text — dial in character ramps with real-time Split comparison, copy any
+              frame as text, or export GIF, MP4, WebM, PNG, and sprite sheets — zero bytes ever uploaded.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -184,7 +184,7 @@ export default function Home() {
                   Interactive Workspace
                 </p>
                 <h2 id="studio-heading" className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
-                  ASCII video studio
+                  ASCII media studio
                 </h2>
               </div>
               <p className="max-w-md text-xs leading-5 text-zinc-400 sm:text-right sm:text-sm">
@@ -368,7 +368,7 @@ export default function Home() {
               </span>
             </p>
             <p className="max-w-sm text-sm leading-6 text-zinc-500">
-              Free, private, open-source ASCII video studio. Decode, preview, and export locally inside your browser.
+              Free, private, open-source ASCII media studio. Decode, preview, and export locally inside your browser.
             </p>
           </div>
           <nav aria-label="Product">

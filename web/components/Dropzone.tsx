@@ -28,7 +28,8 @@ export function Dropzone({ onFile, onSample, disabled, fileName, duration }: Dro
   const handleFiles = useCallback(
     (files: FileList | null) => {
       const file = files?.[0];
-      if (file && file.type.startsWith("video/")) onFile(file);
+      // Routing (video / image / text, with a friendly error otherwise) lives in Studio.
+      if (file) onFile(file);
     },
     [onFile],
   );
@@ -65,7 +66,7 @@ export function Dropzone({ onFile, onSample, disabled, fileName, duration }: Dro
       <input
         ref={inputRef}
         type="file"
-        accept="video/*"
+        accept="video/*,image/*,.txt,text/plain"
         className="hidden"
         onChange={(e) => {
           handleFiles(e.target.files);
@@ -104,8 +105,8 @@ export function Dropzone({ onFile, onSample, disabled, fileName, duration }: Dro
               </p>
               <p className="text-xs text-zinc-500">
                 {dragging
-                  ? "Drop video to replace current clip"
-                  : "Drop a new MP4, WebM or MOV here anytime · 100% local"}
+                  ? "Drop a file to replace the current source"
+                  : "Drop a video, image or .txt here anytime · 100% local"}
               </p>
             </div>
           </div>
@@ -145,7 +146,7 @@ export function Dropzone({ onFile, onSample, disabled, fileName, duration }: Dro
                   d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
                 />
               </svg>
-              Choose video
+              Choose file
             </button>
           </div>
         </div>
@@ -168,8 +169,10 @@ export function Dropzone({ onFile, onSample, disabled, fileName, duration }: Dro
             </svg>
           </div>
           <div className="space-y-1">
-            <p className="text-base font-semibold text-zinc-100 sm:text-lg">Drop a video to convert</p>
-            <p className="text-sm text-zinc-400">MP4, WebM, MOV — processed privately on your device.</p>
+            <p className="text-base font-semibold text-zinc-100 sm:text-lg">Drop a video, image or text file</p>
+            <p className="text-sm text-zinc-400">
+              MP4 · WebM · MOV · PNG · JPG · .txt — processed privately on your device.
+            </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
@@ -181,7 +184,7 @@ export function Dropzone({ onFile, onSample, disabled, fileName, duration }: Dro
               disabled={disabled}
               className="inline-flex items-center rounded-xl bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60"
             >
-              Choose video
+              Choose file
             </button>
             <button
               type="button"

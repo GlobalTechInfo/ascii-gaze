@@ -1,6 +1,6 @@
 # ASCII Gaze Studio
 
-Client-side Next.js web studio for ASCII Gaze. Upload a video (or use the bundled sample), tune ASCII rendering (defaults: 180 columns, 30 fps), preview live, and export as GIF, MP4, WebM, PNG, or a sprite sheet. All processing runs in the browser; the video never leaves the page.
+Client-side Next.js web studio for ASCII Gaze. Upload a video (or use the bundled sample), an image, or text, tune ASCII rendering (defaults: 180 columns, 30 fps), preview live, and export as GIF, MP4, WebM, PNG, or a sprite sheet. All processing runs in the browser; your video, image or text never leaves the page.
 
 ## Stack
 
@@ -10,6 +10,19 @@ Client-side Next.js web studio for ASCII Gaze. Upload a video (or use the bundle
 - `mediabunny` (WebCodecs) for MP4 export
 - `MediaRecorder` for WebM export
 - Vitest for unit tests, Playwright for E2E smoke
+
+## Sources
+
+One render engine, three source types (`lib/source.ts`):
+
+- **Video** — MP4/WebM/MOV via a `<video>` element (the bundled sample auto-loads).
+- **Image** — PNG/JPG/WebP/… loaded as a still frame.
+- **Text** — typed or `.txt`-file text rendered as bold block letters on a canvas
+  (`lib/text-render.ts`), then sampled like any image.
+
+Exports for stills: PNG and GIF are a single frame, sprite sheet is one tile, and
+MP4/WebM repeat the still into a 2-second clip at the selected FPS
+(`lib/pipeline.ts` `frameCountFor`). The transport/scrub bar only applies to video.
 
 ## Run
 
@@ -24,6 +37,7 @@ Open http://localhost:3000.
 ## Checks
 
 ```bash
+pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
@@ -85,8 +99,12 @@ deliberately none is bundled, keeping the privacy promise ("no uploads") literal
 
 ## Caveats (by design — all processing is client-side)
 
-The deployed site has no backend: every visitor's video is decoded, rendered, and encoded in
-their own browser, and never uploaded anywhere. Know the limits:
+The deployed site has no backend: every visitor's video, image or text is decoded, rendered,
+and encoded in their own browser, and never uploaded anywhere. Know the limits:
+
+- **Images & text are stills.** PNG/GIF export one frame, sprite sheets one tile, and
+  MP4/WebM repeat the still for 2 seconds. Text is rendered with the browser's system
+  sans font, so glyph shapes vary slightly by platform.
 
 - **Video codec support.** A visitor's video must use a codec their browser can decode
   (typically MP4/H.264, WebM, MOV). Anything else shows a clear decode error in the UI.

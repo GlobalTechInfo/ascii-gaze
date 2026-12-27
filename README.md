@@ -1,7 +1,7 @@
 
 # ascii-gaze
 
-Play a local video as ASCII art in your terminal, in 24-bit color or monochrome.
+Play a local video, image or text as ASCII art in your terminal, in 24-bit color or monochrome.
 Built for Windows Terminal and modern Windows CMD.
 
 ## Preview
@@ -45,17 +45,22 @@ Use `/` in file paths, and run `python imissu.py --help` to list all options.
 
 ```bat
 python imissu.py
-python imissu.py path\to\clip.mp4
+python imissu.py path/to/clip.mp4
+python imissu.py path/to/photo.jpg
+python imissu.py --text "HELLO ASCII"
 python imissu.py --fill --speed 1
 ```
 
-The first command plays the bundled `video.mp4`.
+The first command plays the bundled `video.mp4`. Images (PNG/JPG/WebP/…) and `.txt`
+files work too — an image or text is shown as a single still (piped output just prints it).
 
 Press `Ctrl+C` to stop.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `video` | `video.mp4` next to the script | Video file to play |
+| `input` | `video.mp4` next to the script | Video, image or `.txt` file to play |
+| `--text STR` | — | Render this text instead of a file |
+| `--font-size N` | `96` | Block-letter size for `--text` / `.txt` |
 | `--width N` | terminal width | Maximum columns |
 | `--speed X` | `0.5` | Playback multiplier (`1` is normal speed) |
 | `--aspect X` | `2` | Font cell height divided by width |
@@ -69,14 +74,18 @@ Press `Ctrl+C` to stop.
 ```bash
 python export.py demo.gif
 python export.py demo.mp4
+python export.py still.png path/to/photo.jpg
+python export.py text.gif --text "HELLO ASCII" --font-size 96
+python export.py text.mp4 notes.txt
 ```
 
-MP4 export needs ffmpeg (`sudo apt install ffmpeg`) and keeps the original sound at the default speed. Options: `--width`, `--fps`, `--speed`, `--mono`, `--invert`.
+MP4 export needs ffmpeg (`sudo apt install ffmpeg`) and keeps the original sound at the default speed. Options: `--width`, `--fps`, `--speed`, `--mono`, `--invert`, `--font-size` (text), `--duration` (image/text MP4 length, default 2s). Images and text export as a still (PNG, one GIF frame); for MP4 the still repeats for `--duration` seconds. WebM export is web-only.
 
 ## Troubleshooting
 
 - **"Please run this in Windows Terminal or modern Windows CMD."** The console cannot enable ANSI mode.
 - **"Cannot read video."** Check the path and that OpenCV can decode the format.
+- **"Cannot read image …"** or an empty text file: check the path/format (PNG, JPG, WebP, BMP, GIF, TIFF) or that the `.txt` file has text.
 - **Choppy playback.** Try `--mono` or a smaller `--width`.
 - **Picture looks stretched.** Adjust `--aspect`.
 - **No sound.** Audio playback is not supported.
@@ -88,6 +97,9 @@ pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ruff check .
 ```
+
+The browser studio lives in [`web/`](web/README.md) — run its checks with
+`pnpm` inside that folder (`pnpm format:check`, `pnpm check`, `pnpm test:e2e`).
 
 ## License
 

@@ -6,6 +6,8 @@ import { Dropzone } from "./Dropzone";
 import { OptionsPanel, type Format } from "./OptionsPanel";
 import { AsciiRenderer, DEFAULT_CHARS } from "@/lib/ascii";
 import { FrameSampler } from "@/lib/sampler";
+import { imageSource, textSource, videoSource, type AsciiSource, type SourceKind } from "@/lib/source";
+import { buildTextCanvas } from "@/lib/text-render";
 import {
   computeGrid,
   exportGif,
@@ -47,6 +49,7 @@ interface Result {
 interface Live {
   renderer: AsciiRenderer;
   sampler: FrameSampler;
+  kind: SourceKind;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   scale: number;
@@ -57,6 +60,16 @@ interface Live {
 
 function baseName(fileName: string): string {
   return fileName.replace(/\.[^.]+$/, "") || "ascii-gaze";
+}
+
+function slugFromText(text: string): string {
+  const first = text.split("\n").find((l) => l.trim()) ?? "";
+  const slug = first
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  return slug || "text";
 }
 
 function formatBytes(bytes: number): string {
@@ -99,6 +112,19 @@ export function Studio() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [stageDrag, setStageDrag] = useState(false);
   const [options, setOptions] = useState<ExportOptions>(DEFAULT_OPTIONS);
+  const [mode, setMode] = useState<SourceKind>("video");
+  const [stillReady, setStillReady] = useState(false);
+  const [textInput, setTextInput] = useState("ASCII\nGAZE");
+  const [fontPx, setFontPx] = useState(96);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [sourceVersion, setSourceVersion] = useState(0);
+  const [sourceSize, setSourceSize] = useState<{ width: number; height: number } | null>(null);
+  const stillRef = useRef<AsciiSource | null>(null);
+  const imageUrlRef = useRef<string | null>(null);
+  const textPreviewRef = useRef<HTMLCanvasElement | null>(null);
+
+  /** Whether the *active* source can be previewed/exported right now. */
+  const activeReady = mode === "video" ? ready : stillReady;
 
   const patch = useCallback((p: Partial<ExportOptions>) => setOptions((o) => ({ ...o, ...p })), []);
   const handleReset = useCallback(() => setOptions(DEFAULT_OPTIONS), []);
@@ -129,6 +155,7 @@ export function Studio() {
       clearResult();
       setName(label);
       setDuration(null);
+      setMode("video");
       setVideoSrc(url);
       setSrcKey((k) => k + 1);
     },
@@ -170,24 +197,43 @@ export function Studio() {
   useEffect(() => {
     return () => {
       if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
     };
   }, []);
 
-  // Rebuild live renderer when options or video readiness change.
+  // Rebuild live renderer when options or source readiness change. The
+  // active source is the <video> in video mode, the loaded still otherwise.
   useEffect(() => {
-    const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!ready || !video || !canvas) return;
+    if (!canvas) return;
 
-    const d = computeGrid(video.videoWidth, video.videoHeight, options);
+    let src: AsciiSource | null = null;
+    if (mode === "video") {
+      const v = videoRef.current;
+      if (!ready || !v || !v.videoWidth) return;
+      src = videoSource(v);
+    } else {
+      src = stillRef.current;
+      if (!src || !stillReady) return;
+    }
+
+    const d = computeGrid(src.width, src.height, options);
     canvas.width = d.outW;
     canvas.height = d.outH;
 
-    const sampler = new FrameSampler(video, d.cols, d.rows, options.fill ? "fill" : "fit");
+    const sampler = new FrameSampler(
+      src.drawable,
+      src.width,
+      src.height,
+      d.cols,
+      d.rows,
+      options.fill ? "fill" : "fit",
+    );
     liveRef.current = {
       renderer: new AsciiRenderer({ chars: options.chars, invert: options.invert }),
       sampler,
+      kind: mode,
       canvas,
       ctx: canvas.getContext("2d")!,
       scale: options.scale,
@@ -196,9 +242,24 @@ export function Studio() {
       cellH: d.cellH,
     };
     setDims(d);
-  }, [ready, options]);
+    setSourceSize({ width: src.width, height: src.height });
+  }, [ready, stillReady, mode, options, sourceVersion]);
 
-  // Paint the current video frame as ASCII continuously.
+  /** Paint one ASCII frame from whatever source the live sampler serves. */
+  const paintLive = useCallback(() => {
+    const live = liveRef.current;
+    if (!live) return;
+    if (live.kind === "video") {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) return;
+    }
+    const img = live.sampler.sampleCurrent();
+    const frame = live.renderer.render(img.data, live.sampler.canvas.width, live.sampler.canvas.height, !live.mono);
+    latestTextRef.current = frame.text.join("\n");
+    drawFrame(live.ctx, frame, live.cellW, live.cellH, live.mono, live.scale);
+  }, []);
+
+  // Video: paint continuously. Stills: paint once per rebuild (effect below).
   useEffect(() => {
     if (!ready || busy) return;
     let raf = 0;
@@ -206,14 +267,7 @@ export function Studio() {
 
     const loop = () => {
       if (cancelled) return;
-      const live = liveRef.current;
-      const video = videoRef.current;
-      if (live && video && video.readyState >= 2) {
-        const img = live.sampler.sampleCurrent();
-        const frame = live.renderer.render(img.data, live.sampler.canvas.width, live.sampler.canvas.height, !live.mono);
-        latestTextRef.current = frame.text.join("\n");
-        drawFrame(live.ctx, frame, live.cellW, live.cellH, live.mono, live.scale);
-      }
+      paintLive();
       raf = requestAnimationFrame(loop);
     };
 
@@ -222,17 +276,108 @@ export function Studio() {
       cancelled = true;
       cancelAnimationFrame(raf);
     };
-  }, [ready, busy]);
+  }, [ready, busy, paintLive]);
+
+  // Stills never change on their own: repaint whenever settings/source change.
+  useEffect(() => {
+    if (mode !== "video") paintLive();
+  }, [mode, stillReady, options, sourceVersion, busy, paintLive]);
+
+  // Mirror the text canvas into its source-preview pane.
+  useEffect(() => {
+    const c = textPreviewRef.current;
+    const src = stillRef.current;
+    if (mode !== "text" || !c || !src || !(src.drawable instanceof HTMLCanvasElement)) return;
+    c.width = src.width;
+    c.height = src.height;
+    c.getContext("2d")!.drawImage(src.drawable, 0, 0);
+  }, [mode, sourceVersion, viewMode]);
+
+  /** Make a loaded still (image/text) the active source. */
+  const activateStill = useCallback(
+    (src: AsciiSource, label: string) => {
+      stillRef.current = src;
+      setMode(src.kind);
+      setStillReady(true);
+      setReady(false);
+      setPlaying(false);
+      setCurrentTime(0);
+      setDuration(null);
+      setName(label);
+      setError(null);
+      setDims(null);
+      clearResult();
+      setSourceVersion((v) => v + 1);
+      videoRef.current?.pause();
+    },
+    [clearResult],
+  );
+
+  const loadImageFile = useCallback(
+    (file: File) => {
+      const url = URL.createObjectURL(file);
+      const img = new window.Image();
+      img.onload = () => {
+        if (imageUrlRef.current) URL.revokeObjectURL(imageUrlRef.current);
+        imageUrlRef.current = url;
+        setImageUrl(url);
+        activateStill(imageSource(img), baseName(file.name));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        setError("Could not decode that image. Try PNG, JPG or WebP.");
+      };
+      img.src = url;
+    },
+    [activateStill],
+  );
+
+  /** (Re)build the text source from the textarea value + font size. */
+  const applyText = useCallback(
+    (value: string, px: number, label?: string) => {
+      setTextInput(value);
+      setFontPx(px);
+      const canvas = buildTextCanvas(value, px);
+      if (!canvas) {
+        stillRef.current = null;
+        setStillReady(false);
+        setMode("text");
+        setError(value.trim() ? null : "Enter some text to render.");
+        return;
+      }
+      activateStill(textSource(canvas), label ?? slugFromText(value));
+    },
+    [activateStill],
+  );
 
   const handleFile = useCallback(
     (file: File) => {
-      if (!file.type.startsWith("video/")) {
-        setError("Please choose a video file (MP4, WebM, MOV, etc.).");
+      if (file.type.startsWith("video/")) {
+        loadSrc(URL.createObjectURL(file), baseName(file.name), true);
+      } else if (file.type.startsWith("image/")) {
+        loadImageFile(file);
+      } else if (file.type.startsWith("text/") || /\.txt$/i.test(file.name)) {
+        file
+          .text()
+          .then((t) => applyText(t, fontPx, baseName(file.name)))
+          .catch(() => setError("Could not read that text file."));
+      } else {
+        setError("Please choose a video, image or text file (MP4, WebM, MOV, PNG, JPG or .txt).");
+      }
+    },
+    [loadSrc, loadImageFile, applyText, fontPx],
+  );
+
+  const selectMode = useCallback(
+    (m: SourceKind) => {
+      if (m === "text") {
+        applyText(textInput, fontPx);
         return;
       }
-      loadSrc(URL.createObjectURL(file), baseName(file.name), true);
+      setMode(m);
+      if (m === "image" && !stillRef.current) setStillReady(false);
     },
-    [loadSrc],
+    [applyText, textInput, fontPx],
   );
 
   const handleSample = useCallback(() => {
@@ -291,9 +436,10 @@ export function Studio() {
   }, []);
 
   const handleExport = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video || !ready) {
-      setError("Load a video before exporting.");
+    const source: AsciiSource | null =
+      mode === "video" ? (videoRef.current && ready ? videoSource(videoRef.current) : null) : stillRef.current;
+    if (!source || !activeReady) {
+      setError("Load a source before exporting.");
       return;
     }
 
@@ -301,7 +447,7 @@ export function Studio() {
     setProgress(0);
     setError(null);
     clearResult();
-    video.pause();
+    videoRef.current?.pause();
 
     try {
       let blob: Blob;
@@ -311,31 +457,31 @@ export function Studio() {
 
       switch (format) {
         case "gif":
-          blob = await exportGif(video, options, setProgress);
+          blob = await exportGif(source, options, setProgress);
           outName = `${name}.gif`;
           kind = "image";
           formatLabel = "GIF";
           break;
         case "mp4":
-          blob = await exportMp4(video, options, setProgress);
+          blob = await exportMp4(source, options, setProgress);
           outName = `${name}.mp4`;
           kind = "video";
           formatLabel = "MP4";
           break;
         case "webm":
-          blob = await exportWebm(video, options, setProgress);
+          blob = await exportWebm(source, options, setProgress);
           outName = `${name}.webm`;
           kind = "video";
           formatLabel = "WebM";
           break;
         case "png":
-          blob = await exportPng(video, options, setProgress);
+          blob = await exportPng(source, options, setProgress);
           outName = `${name}.png`;
           kind = "image";
           formatLabel = "PNG";
           break;
         case "sprite":
-          blob = await exportSprite(video, options, setProgress);
+          blob = await exportSprite(source, options, setProgress);
           outName = `${name}-sheet.png`;
           kind = "image";
           formatLabel = "Sprite PNG";
@@ -350,9 +496,9 @@ export function Studio() {
     } finally {
       setBusy(false);
       setProgress(0);
-      void video.play().catch(() => {});
+      if (mode === "video") void videoRef.current?.play().catch(() => {});
     }
-  }, [format, options, name, ready, clearResult]);
+  }, [format, options, name, ready, mode, activeReady, clearResult]);
 
   const scrubMax = duration && duration > 0 ? duration : 1;
   const scrubStyle = {
@@ -385,7 +531,7 @@ export function Studio() {
           className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-3xl border-2 border-dashed border-cyan-400 bg-cyan-950/60 backdrop-blur-sm"
         >
           <div className="rounded-2xl border border-cyan-300/40 bg-[#07080a]/90 px-6 py-4 text-center shadow-2xl">
-            <p className="text-base font-semibold text-cyan-200">Drop your video to load it</p>
+            <p className="text-base font-semibold text-cyan-200">Drop a video, image or text file</p>
             <p className="mt-1 text-xs text-zinc-400">Everything stays inside this browser tab</p>
           </div>
         </div>
@@ -393,12 +539,76 @@ export function Studio() {
 
       {/* Left: Input bar + Preview stage + Export Result */}
       <section className="space-y-4">
+        {/* Source-type tabs */}
+        <div
+          role="group"
+          aria-label="Source type"
+          className="flex items-center gap-0.5 self-start rounded-xl border border-white/[0.08] bg-black/50 p-0.5"
+        >
+          {(
+            [
+              { id: "video", label: "Video" },
+              { id: "image", label: "Image" },
+              { id: "text", label: "Text" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={mode === t.id}
+              onClick={() => selectMode(t.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${
+                mode === t.id
+                  ? "bg-cyan-400 text-zinc-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
+                  : "text-zinc-400 hover:text-zinc-100"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "text" && (
+          <div className="studio-card space-y-3 rounded-2xl p-4">
+            <label htmlFor="text-source" className="block text-sm font-medium text-zinc-100">
+              Text to render
+            </label>
+            <textarea
+              id="text-source"
+              rows={4}
+              value={textInput}
+              onChange={(e) => applyText(e.target.value, fontPx)}
+              placeholder="Type or paste text — each line becomes a line in the art"
+              className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500 focus:border-cyan-400/60 focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+            />
+            <div>
+              <label htmlFor="text-font-size" className="flex items-center justify-between text-xs text-zinc-400">
+                Letter size
+                <span className="font-mono tabular-nums text-zinc-300">{fontPx}px</span>
+              </label>
+              <input
+                id="text-font-size"
+                type="range"
+                min={32}
+                max={200}
+                step={4}
+                value={fontPx}
+                onChange={(e) => applyText(textInput, Number(e.target.value))}
+                className="studio-slider w-full"
+              />
+              <p className="mt-1 text-xs text-zinc-500">
+                Letters render in bold white-on-black, then go through the same ASCII engine as video and images.
+              </p>
+            </div>
+          </div>
+        )}
+
         <Dropzone
           onFile={handleFile}
           onSample={handleSample}
           disabled={busy}
           fileName={ready || name ? name : null}
-          duration={duration}
+          duration={mode === "video" ? duration : null}
         />
 
         {/* Primary Preview Stage */}
@@ -420,7 +630,7 @@ export function Studio() {
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                   busy
                     ? "border-cyan-400/35 bg-cyan-400/10 text-cyan-200"
-                    : ready
+                    : activeReady
                       ? playing
                         ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
                         : "border-amber-400/30 bg-amber-400/10 text-amber-200"
@@ -431,14 +641,22 @@ export function Studio() {
                   className={`h-1.5 w-1.5 rounded-full ${
                     busy
                       ? "status-dot-live bg-cyan-300"
-                      : ready
+                      : activeReady
                         ? playing
                           ? "status-dot-live bg-emerald-400"
                           : "bg-amber-300"
                         : "bg-zinc-500"
                   }`}
                 />
-                {busy ? `Rendering ${Math.round(progress * 100)}%` : ready ? (playing ? "Live" : "Paused") : "Loading"}
+                {busy
+                  ? `Rendering ${Math.round(progress * 100)}%`
+                  : activeReady
+                    ? mode === "video"
+                      ? playing
+                        ? "Live"
+                        : "Paused"
+                      : "Still ready"
+                    : "Loading"}
               </span>
             </div>
 
@@ -525,7 +743,7 @@ export function Studio() {
               {/* ASCII canvas */}
               <div
                 className={`relative overflow-auto rounded-xl border border-white/[0.07] bg-black p-2 transition ${
-                  !ready ? "shimmer min-h-56" : ""
+                  !activeReady ? "shimmer min-h-56" : ""
                 } ${viewMode === "source" ? "sr-only" : ""}`}
               >
                 <canvas
@@ -540,33 +758,57 @@ export function Studio() {
                 )}
               </div>
 
-              {/* Source video (always mounted so decoding & autoplay keep running) */}
+              {/* Source media: video element (video mode) or the loaded still (image/text mode) */}
               <div
                 className={`relative overflow-hidden rounded-xl border border-white/[0.07] bg-black ${
                   viewMode === "ascii" ? "sr-only" : "flex items-center justify-center p-2"
                 }`}
               >
-                <video
-                  key={srcKey}
-                  ref={videoRef}
-                  src={videoSrc}
-                  controls={viewMode !== "ascii"}
-                  muted
-                  autoPlay
-                  loop
-                  playsInline
-                  preload="metadata"
-                  onLoadedMetadata={(e) => {
-                    setReady(true);
-                    if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration);
-                    void videoRef.current?.play().catch(() => {});
-                  }}
-                  onError={() => {
-                    setReady(false);
-                    setError("Could not decode that video in this browser. Try MP4 (H.264) or WebM.");
-                  }}
-                  className={`block max-h-[26rem] w-full rounded object-contain ${isFullscreen ? "max-h-[75vh]" : ""}`}
-                />
+                {mode === "video" ? (
+                  <video
+                    key={srcKey}
+                    ref={videoRef}
+                    src={videoSrc}
+                    controls={viewMode !== "ascii"}
+                    muted
+                    autoPlay
+                    loop
+                    playsInline
+                    preload="metadata"
+                    onLoadedMetadata={(e) => {
+                      setReady(true);
+                      if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration);
+                      void videoRef.current?.play().catch(() => {});
+                    }}
+                    onError={() => {
+                      setReady(false);
+                      setError("Could not decode that video in this browser. Try MP4 (H.264) or WebM.");
+                    }}
+                    className={`block max-h-[26rem] w-full rounded object-contain ${isFullscreen ? "max-h-[75vh]" : ""}`}
+                  />
+                ) : mode === "image" ? (
+                  imageUrl ? (
+                    <Image
+                      src={imageUrl}
+                      alt="Loaded source image"
+                      width={sourceSize?.width ?? 800}
+                      height={sourceSize?.height ?? 450}
+                      loader={blobPassThroughLoader}
+                      unoptimized
+                      className={`block h-auto max-h-[26rem] w-full rounded object-contain ${isFullscreen ? "max-h-[75vh]" : ""}`}
+                    />
+                  ) : (
+                    <p className="px-4 py-10 text-center text-sm text-zinc-400">
+                      No image loaded yet — drop one above.
+                    </p>
+                  )
+                ) : (
+                  <canvas
+                    ref={textPreviewRef}
+                    aria-label="Rendered text source"
+                    className={`block max-h-[26rem] w-full rounded object-contain ${isFullscreen ? "max-h-[75vh]" : ""}`}
+                  />
+                )}
                 {viewMode === "split" && (
                   <span className="pointer-events-none absolute left-3 top-3 rounded-md border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-200 backdrop-blur">
                     Source
@@ -578,52 +820,59 @@ export function Studio() {
 
           {/* Playback transport + scrub bar + telemetry */}
           <div className="border-t border-white/[0.07] bg-white/[0.015] px-3 py-2.5 sm:px-4">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={togglePlay}
-                disabled={!ready || busy}
-                aria-label={playing ? "Pause preview playback" : "Play preview playback"}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-100 transition hover:border-cyan-400/40 hover:bg-cyan-400/12 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 disabled:opacity-40"
-              >
-                {playing ? (
-                  <svg aria-hidden="true" className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
-                    <rect x="6" y="5" width="4" height="14" rx="1" />
-                    <rect x="14" y="5" width="4" height="14" rx="1" />
-                  </svg>
-                ) : (
-                  <svg
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5 translate-x-[1px]"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M6 4.5v15l13-7.5-13-7.5Z" />
-                  </svg>
-                )}
-              </button>
+            {mode === "video" ? (
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  disabled={!ready || busy}
+                  aria-label={playing ? "Pause preview playback" : "Play preview playback"}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] text-zinc-100 transition hover:border-cyan-400/40 hover:bg-cyan-400/12 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 disabled:opacity-40"
+                >
+                  {playing ? (
+                    <svg aria-hidden="true" className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
+                      <rect x="6" y="5" width="4" height="14" rx="1" />
+                      <rect x="14" y="5" width="4" height="14" rx="1" />
+                    </svg>
+                  ) : (
+                    <svg
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 translate-x-[1px]"
+                      fill="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M6 4.5v15l13-7.5-13-7.5Z" />
+                    </svg>
+                  )}
+                </button>
 
-              <span className="w-9 shrink-0 font-mono text-[11px] tabular-nums text-zinc-400">
-                {formatTime(currentTime)}
-              </span>
+                <span className="w-9 shrink-0 font-mono text-[11px] tabular-nums text-zinc-400">
+                  {formatTime(currentTime)}
+                </span>
 
-              <input
-                type="range"
-                aria-label="Seek video position"
-                min={0}
-                max={scrubMax}
-                step={0.05}
-                value={Math.min(currentTime, scrubMax)}
-                disabled={!ready || busy}
-                style={scrubStyle}
-                onChange={(e) => handleSeek(Number(e.target.value))}
-                className="studio-slider flex-1"
-              />
+                <input
+                  type="range"
+                  aria-label="Seek video position"
+                  min={0}
+                  max={scrubMax}
+                  step={0.05}
+                  value={Math.min(currentTime, scrubMax)}
+                  disabled={!ready || busy}
+                  style={scrubStyle}
+                  onChange={(e) => handleSeek(Number(e.target.value))}
+                  className="studio-slider flex-1"
+                />
 
-              <span className="w-9 shrink-0 text-right font-mono text-[11px] tabular-nums text-zinc-500">
-                {duration !== null ? formatTime(duration) : "--:--"}
-              </span>
-            </div>
+                <span className="w-9 shrink-0 text-right font-mono text-[11px] tabular-nums text-zinc-500">
+                  {duration !== null ? formatTime(duration) : "--:--"}
+                </span>
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-400">
+                Still source — PNG &amp; GIF export a single frame; MP4 &amp; WebM render a 2-second still clip at the
+                selected FPS.
+              </p>
+            )}
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 font-mono text-[11px] text-zinc-500">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -752,8 +1001,8 @@ export function Studio() {
           onExport={handleExport}
           busy={busy}
           progress={progress}
-          canExport={ready && !busy}
-          duration={duration}
+          canExport={activeReady && !busy}
+          duration={mode === "video" ? duration : null}
         />
       </aside>
     </div>

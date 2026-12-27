@@ -52,6 +52,13 @@ class RenderTests(unittest.TestCase):
         self.render(levels=levels)
         self.assertEqual(len(levels), 1)
 
+    def test_text_frame_has_block_letters(self):
+        frame = imissu.text_frame("HELLO", font_size=48)
+        self.assertEqual(frame.ndim, 3)
+        self.assertGreater(frame.shape[1], frame.shape[0])  # wider than tall
+        self.assertGreater(int((frame > 128).sum()), 1000)  # white letter pixels exist
+        self.assertEqual(int(frame[0, 0].sum()), 0)  # black padding corner
+
 
 class CliTests(unittest.TestCase):
     def test_help(self):
@@ -68,6 +75,25 @@ class CliTests(unittest.TestCase):
         result = run_cli("does-not-exist.mp4")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Cannot read video", result.stderr)
+
+    def test_text_argument_errors(self):
+        for args in (["--text", "  "], ["--text", "hi", "extra.mp4"], ["--font-size", "4", "--text", "hi"]):
+            with self.subTest(args=args):
+                self.assertEqual(run_cli(*args).returncode, 2)
+
+    def test_renders_text_still_when_piped(self):
+        result = run_cli("--text", "HELLO", "--mono", "--width", "40")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any(ch not in " \x1b[0123456789;Hm" for ch in result.stdout))
+
+    def test_renders_image_still_when_piped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "still.png")
+            gradient = np.tile(np.linspace(0, 255, 64, dtype=np.uint8)[None, :, None], (36, 1, 3))
+            self.assertTrue(cv2.imwrite(path, gradient))
+            result = run_cli(path, "--mono", "--width", "40")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any(ch not in " \x1b[0123456789;Hm" for ch in result.stdout))
 
     def test_plays_short_video(self):
         with tempfile.TemporaryDirectory() as tmp:

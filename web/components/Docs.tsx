@@ -68,7 +68,7 @@ const CLI_SNIPPETS = [
   },
   {
     label: "Export with the CLI",
-    code: "python export.py out.gif path/to/clip.mp4 --width 100 --fps 10\npython export.py out.mp4 path/to/clip.mp4 --fill --mono",
+    code: 'python export.py out.gif path/to/clip.mp4 --width 100 --fps 10\npython export.py out.png path/to/photo.jpg --width 100\npython export.py out.gif --text "HELLO ASCII" --font-size 96',
   },
 ] as const;
 
@@ -80,6 +80,10 @@ const CAVEATS = [
   {
     title: "Export requirements",
     body: "MP4 export uses WebCodecs + H.264 (mainly desktop Chrome/Edge). WebM uses MediaRecorder. GIF, PNG, and sprite sheet work in any modern browser.",
+  },
+  {
+    title: "Images & text are stills",
+    body: "Images (PNG, JPG, WebP) and text render as a single still frame: PNG and GIF export one frame, sprite sheets one tile, and MP4/WebM repeat the still into a 2-second clip at your selected FPS.",
   },
   {
     title: "Long or large videos",
@@ -103,6 +107,10 @@ export const FAQS = [
   {
     q: "Does the export include sound?",
     a: "Web exports are silent. For audio, use the companion terminal CLI's MP4 export (powered by ffmpeg) — see the CLI commands above.",
+  },
+  {
+    q: "Can I turn an image or text into ASCII art?",
+    a: "Yes — switch the studio to the Image or Text tab (or drop a PNG/JPG/WebP or a .txt file). Text is rendered as bold block letters and passed through the same engine. PNG/GIF export one still frame; MP4/WebM repeat it into a 2-second clip.",
   },
   {
     q: "What about very long videos?",
