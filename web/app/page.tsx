@@ -1,3 +1,4 @@
+import { SiteHeader } from "@/components/SiteHeader";
 import { Studio } from "@/components/Studio";
 import { Docs, FAQS, FORMAT_GUIDE } from "@/components/Docs";
 import { siteConfig } from "@/lib/site";
@@ -9,25 +10,27 @@ const NAV = [
   { label: "Features", href: "#features" },
   { label: "How it works", href: "#how-it-works" },
   { label: "Formats", href: "#formats" },
-  { label: "Docs & FAQ", href: "#docs" },
+  { label: "Docs", href: "#docs" },
 ] as const;
 
 const STATS = [
   { value: "5", label: "export formats" },
-  { value: "0", label: "bytes uploaded" },
-  { value: "180", label: "default columns" },
-  { value: "100%", label: "client-side" },
+  { value: "0 B", label: "uploaded" },
+  { value: "180", label: "max columns" },
+  { value: "100%", label: "local compute" },
 ] as const;
 
 const FEATURES = [
   {
     title: "Private by design",
-    body: "Your video never leaves the device. Decoding, ASCII rendering and encoding all run locally in the browser tab — close it and everything is gone.",
+    body: "Your video never leaves your device. Frame decoding, ASCII luminance mapping, and encoding all run locally inside the browser tab — close the tab and everything vanishes.",
+    wide: true,
     icon: <path d="M12 3l7 2.5v5c0 4.6-3 7.8-7 9.5-4-1.7-7-4.9-7-9.5v-5L12 3z" strokeLinejoin="round" />,
   },
   {
-    title: "Live preview",
-    body: "Watch the ASCII render update in real time as you tune the look, with the source video alongside for side-by-side comparison.",
+    title: "Live studio preview",
+    body: "Switch between ASCII, side-by-side Split, and Source views while tuning presets, ramps, and FPS in real time.",
+    wide: false,
     icon: (
       <>
         <circle cx="12" cy="12" r="3" />
@@ -37,7 +40,8 @@ const FEATURES = [
   },
   {
     title: "Five export formats",
-    body: "Animated GIF, MP4 (H.264), WebM, a PNG still frame, or a PNG sprite sheet for games and further editing.",
+    body: "Animated GIF, compact MP4 (H.264), WebM (VP9), PNG still frames, or 8×8 PNG sprite sheets for games and CSS.",
+    wide: false,
     icon: (
       <>
         <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -46,23 +50,26 @@ const FEATURES = [
     ),
   },
   {
-    title: "Fine-grained controls",
-    body: "Columns, frame rate, detail scale, character ramp (presets or your own), plus colour, invert and fill toggles.",
-    icon: <path d="M4 8h10M18 8h2M4 16h4M12 16h8" strokeLinecap="round" />,
-  },
-  {
-    title: "No sign-up, no install",
-    body: "Open the page, drop in a clip, export. There is no account, no queue and no server-side processing to wait for.",
+    title: "Copy plain ASCII text",
+    body: "Grab any paused frame directly to your clipboard as plain monospace text — perfect for READMEs, banners, and terminal art.",
+    wide: false,
     icon: (
       <>
-        <circle cx="12" cy="8" r="3.5" />
-        <path d="M5 20c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5" strokeLinecap="round" />
+        <rect x="9" y="9" width="12" height="12" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
       </>
     ),
   },
   {
-    title: "Open source",
-    body: "The web studio shares its rendering algorithm with the companion terminal CLI. Source, issues and CLI docs live on GitHub.",
+    title: "Fine-grained controls",
+    body: "One-click presets plus custom columns, frame rate, detail scale, custom character ramps, 24-bit color, invert, and crop-to-fill.",
+    wide: false,
+    icon: <path d="M4 8h10M18 8h2M4 16h4M12 16h8" strokeLinecap="round" />,
+  },
+  {
+    title: "Open source & CLI parity",
+    body: "Shares its gamma curve and rolling black/white-point algorithm with the companion Python terminal CLI on GitHub.",
+    wide: true,
     icon: <path d="M9 8l-4 4 4 4M15 8l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />,
   },
 ] as const;
@@ -70,18 +77,18 @@ const FEATURES = [
 const STEPS = [
   {
     n: "01",
-    title: "Import a video",
-    body: "Drag and drop a clip, browse for one, or start instantly with the bundled sample — MP4, WebM and MOV play in most browsers.",
+    title: "Import a clip",
+    body: "Drag and drop an MP4, WebM, or MOV anywhere on the studio, or start instantly with the bundled sample.",
   },
   {
     n: "02",
-    title: "Tune the ASCII look",
-    body: "Dial in columns and FPS, pick a character ramp, toggle colour or invert, and switch between fit and fill. The preview updates live.",
+    title: "Dial in the look",
+    body: "Try a quick preset or tune columns, FPS, character ramp, color, and invert with live ASCII / Split comparison.",
   },
   {
     n: "03",
     title: "Export & download",
-    body: "Render to GIF, MP4, WebM, PNG or a sprite sheet and download it right away. Rendering is capped at 1200 frames so exports stay fast.",
+    body: "Copy the frame as plain text or render a GIF, MP4, WebM, PNG, or sprite sheet straight to your device.",
   },
 ] as const;
 
@@ -106,264 +113,253 @@ const faqJsonLd = {
 export default function Home() {
   return (
     <>
-      <header
-        data-site-header
-        className="sticky top-0 z-40 border-b border-zinc-800/70 bg-[#09090b]/85 backdrop-blur-md"
-      >
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <a
-            href="#top"
-            className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
-            aria-label="ASCII Gaze — home"
-          >
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 font-mono text-lg font-bold text-cyan-300"
-            >
-              @
-            </span>
-            <span className="text-base font-semibold tracking-tight text-zinc-50">
-              ASCII<span className="text-cyan-300">&nbsp;Gaze</span>
-            </span>
-          </a>
+      <SiteHeader nav={NAV} repoUrl={REPO} />
 
-          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="rounded-full px-3 py-1.5 text-sm text-zinc-400 transition hover:bg-zinc-800/70 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
+      <main id="top" className="relative overflow-x-clip">
+        {/* Atmospheric Hero */}
+        <section
+          aria-labelledby="hero-heading"
+          className="relative mx-auto w-full max-w-7xl px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pt-20"
+        >
+          <div
+            aria-hidden="true"
+            className="bg-grid-fade pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem]"
+          />
 
-          <div className="flex shrink-0 items-center gap-2">
-            <a
-              href={REPO}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/70 px-3.5 py-1.5 text-sm font-medium text-zinc-200 transition hover:border-cyan-500/40 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
-            >
-              <GithubMark />
-              <span className="hidden sm:inline">GitHub</span>
-            </a>
-            <a
-              href="#studio"
-              className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400 px-4 py-1.5 text-sm font-semibold text-zinc-950 transition hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
-            >
-              Open studio
-              <span aria-hidden="true">→</span>
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <main id="top" className="relative mx-auto w-full max-w-7xl px-4 pb-10 pt-10 sm:px-6 lg:px-8 lg:pt-16">
-        {/* Hero */}
-        <section aria-labelledby="hero-heading" className="mx-auto max-w-3xl text-center">
-          <div className="animate-rise flex flex-col items-center space-y-6">
-            <p className="inline-flex w-fit items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 [animation:caret-blink_1.6s_ease-in-out_infinite]" />
-              Free · Private · No sign-up
+          <div className="animate-rise mx-auto max-w-4xl text-center">
+            <p className="inline-flex w-fit items-center gap-2.5 rounded-full border border-cyan-400/25 bg-cyan-400/[0.08] px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-cyan-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+              <span className="status-dot-live h-1.5 w-1.5 rounded-full bg-cyan-300" />
+              100% Client-Side · Free · No Sign-up
             </p>
+
             <h1
               id="hero-heading"
-              className="text-4xl font-bold leading-[1.08] tracking-tight text-zinc-50 sm:text-5xl xl:text-6xl"
+              className="mt-6 text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-zinc-50 sm:text-5xl lg:text-[3.75rem]"
             >
-              Turn video into{" "}
-              <span className="bg-gradient-to-r from-cyan-300 to-sky-400 bg-clip-text text-transparent">ASCII art</span>
-              , right in your browser.
+              Turn any video into{" "}
+              <span className="bg-gradient-to-r from-cyan-300 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
+                crisp ASCII art
+              </span>
+              <span className="block text-zinc-200">in seconds, privately.</span>
             </h1>
-            <p className="mx-auto max-w-xl text-base leading-7 text-zinc-400 sm:text-lg sm:leading-8">
-              Drop in a clip, watch the ASCII render update live as you tune density and style, then export a GIF, MP4,
-              WebM, PNG frame or sprite sheet. Everything runs on your device — your video is never uploaded.
+
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-zinc-400 sm:text-lg sm:leading-8">
+              Drop a clip, dial in presets and character ramps with real-time Split comparison, copy any frame as text,
+              or export GIF, MP4, WebM, PNG, and sprite sheets — zero bytes ever uploaded.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <a
                 href="#studio"
-                className="inline-flex items-center gap-2 rounded-full bg-cyan-400 px-6 py-3 text-sm font-semibold text-zinc-950 shadow-lg shadow-cyan-500/20 transition hover:-translate-y-px hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 px-6 py-3 text-sm font-semibold text-zinc-950 shadow-[0_14px_34px_-12px_rgba(34,211,238,0.75)] transition hover:from-cyan-300 hover:to-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
               >
-                Start converting — it’s free
+                Launch Studio
                 <span aria-hidden="true">→</span>
               </a>
               <a
-                href="#how-it-works"
-                className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/70 px-6 py-3 text-sm font-medium text-zinc-200 transition hover:-translate-y-px hover:border-cyan-500/40 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                href="#formats"
+                className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.035] px-6 py-3 text-sm font-medium text-zinc-200 transition hover:border-cyan-400/40 hover:bg-white/[0.06] hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
               >
-                How it works
+                Compare formats
               </a>
             </div>
-            <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-4 border-t border-zinc-800/80 pt-6 text-center sm:grid-cols-4">
+
+            <dl className="mx-auto mt-10 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-5 border-t border-white/[0.08] pt-6 sm:grid-cols-4">
               {STATS.map((s) => (
                 <div key={s.label}>
-                  <dd className="font-mono text-2xl font-bold tabular-nums text-zinc-50">{s.value}</dd>
-                  <dt className="mt-1 text-xs uppercase tracking-[0.14em] text-zinc-500">{s.label}</dt>
+                  <dd className="font-mono text-2xl font-bold tracking-tight tabular-nums text-zinc-50">{s.value}</dd>
+                  <dt className="mt-1 text-[11px] uppercase tracking-[0.16em] text-zinc-500">{s.label}</dt>
                 </div>
               ))}
             </dl>
           </div>
         </section>
 
-        {/* Studio */}
-        <section id="studio" aria-labelledby="studio-heading" className="mt-20 scroll-mt-24 lg:mt-28">
-          <div className="mb-6 max-w-2xl space-y-2">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400/90">The studio</p>
-            <h2 id="studio-heading" className="text-3xl font-bold tracking-tight text-zinc-50">
-              ASCII video studio
-            </h2>
-            <p className="text-sm leading-6 text-zinc-400 sm:text-base">
-              A bundled sample loads automatically. Use <span className="font-medium text-zinc-200">Use sample</span> to
-              reload it, or drop in your own MP4, WebM or MOV clip.
-            </p>
-          </div>
-          <div className="animate-rise" style={{ animationDelay: "200ms" }}>
-            <Studio />
-          </div>
-        </section>
-
-        {/* Features */}
-        <section id="features" aria-labelledby="features-heading" className="mt-20 scroll-mt-24 lg:mt-28">
-          <div className="mb-8 max-w-2xl space-y-2">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400/90">Features</p>
-            <h2 id="features-heading" className="text-3xl font-bold tracking-tight text-zinc-50">
-              A proper video-to-ASCII tool, not a toy
-            </h2>
-            <p className="text-sm leading-6 text-zinc-400 sm:text-base">
-              The same rendering algorithm powers the terminal CLI — here it runs instantly, privately and for free in
-              any modern browser.
-            </p>
-          </div>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
-              <li
-                key={f.title}
-                className="rounded-2xl border border-zinc-800 bg-zinc-950/50 p-6 transition duration-300 hover:-translate-y-0.5 hover:border-cyan-500/30 hover:bg-zinc-900/60"
-              >
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-500/25 bg-cyan-500/10 text-cyan-300">
-                  <svg
-                    aria-hidden="true"
-                    className="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    viewBox="0 0 24 24"
-                  >
-                    {f.icon}
-                  </svg>
-                </span>
-                <h3 className="mt-4 text-base font-semibold text-zinc-50">{f.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">{f.body}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* How it works */}
-        <section id="how-it-works" aria-labelledby="how-heading" className="mt-20 scroll-mt-24 lg:mt-28">
-          <div className="mb-8 max-w-2xl space-y-2">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400/90">
-              How it works
-            </p>
-            <h2 id="how-heading" className="text-3xl font-bold tracking-tight text-zinc-50">
-              Three steps, about ten seconds
-            </h2>
-          </div>
-          <ol className="grid gap-4 md:grid-cols-3">
-            {STEPS.map((s) => (
-              <li key={s.n} className="relative rounded-2xl border border-zinc-800 bg-zinc-950/50 p-6">
-                <p aria-hidden="true" className="font-mono text-sm font-bold tracking-[0.2em] text-cyan-400">
-                  {s.n}
+        <div className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+          {/* Studio (positioned prominently right below hero) */}
+          <section id="studio" aria-labelledby="studio-heading" className="mt-6 scroll-mt-24 sm:mt-10">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+              <div className="space-y-1.5">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400">
+                  Interactive Workspace
                 </p>
-                <h3 className="mt-3 text-lg font-semibold text-zinc-50">
-                  <span className="sr-only">Step {s.n}: </span>
-                  {s.title}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+                <h2 id="studio-heading" className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+                  ASCII video studio
+                </h2>
+              </div>
+              <p className="max-w-md text-xs leading-5 text-zinc-400 sm:text-right sm:text-sm">
+                The sample clip loads automatically. Drop your own video anywhere in the workspace to swap it in.
+              </p>
+            </div>
+            <div className="animate-rise">
+              <Studio />
+            </div>
+          </section>
 
-        {/* Formats */}
-        <section id="formats" aria-labelledby="formats-heading" className="mt-20 scroll-mt-24 lg:mt-28">
-          <div className="mb-8 max-w-2xl space-y-2">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400/90">
-              Export formats
-            </p>
-            <h2 id="formats-heading" className="text-3xl font-bold tracking-tight text-zinc-50">
-              Pick the format that fits the job
-            </h2>
-            <p className="text-sm leading-6 text-zinc-400 sm:text-base">
-              Every format renders from the same live preview settings. If your browser lacks a codec, the studio says
-              so instead of failing silently.
-            </p>
-          </div>
-          <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-950/50">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <caption className="sr-only">Comparison of ASCII Gaze export formats, best uses and requirements</caption>
-              <thead>
-                <tr className="border-b border-zinc-800 text-xs uppercase tracking-[0.14em] text-zinc-500">
-                  <th scope="col" className="px-5 py-4 font-medium">
-                    Format
-                  </th>
-                  <th scope="col" className="px-5 py-4 font-medium">
-                    Best for
-                  </th>
-                  <th scope="col" className="px-5 py-4 font-medium">
-                    Good to know
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {FORMAT_GUIDE.map((f) => (
-                  <tr key={f.name} className="border-b border-zinc-800/60 last:border-0">
-                    <th scope="row" className="px-5 py-4 align-top font-semibold text-zinc-100">
-                      {f.name}
+          {/* Bento Features */}
+          <section id="features" aria-labelledby="features-heading" className="mt-24 scroll-mt-24 lg:mt-32">
+            <div className="mb-8 max-w-2xl space-y-2">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400">Features</p>
+              <h2 id="features-heading" className="text-3xl font-bold tracking-tight text-zinc-50">
+                Built like a real creative tool
+              </h2>
+              <p className="text-sm leading-6 text-zinc-400 sm:text-base">
+                The exact rendering algorithm from the companion terminal CLI — upgraded with live browser tooling and
+                zero server dependency.
+              </p>
+            </div>
+
+            <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {FEATURES.map((f) => (
+                <li key={f.title} className={`feature-card rounded-2xl p-6 ${f.wide ? "md:col-span-2" : ""}`}>
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
+                    <svg
+                      aria-hidden="true"
+                      className="h-5 w-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      viewBox="0 0 24 24"
+                    >
+                      {f.icon}
+                    </svg>
+                  </span>
+                  <h3 className="mt-5 text-base font-semibold tracking-tight text-zinc-50">{f.title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-zinc-400">{f.body}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* How it works — connected timeline */}
+          <section id="how-it-works" aria-labelledby="how-heading" className="mt-24 scroll-mt-24 lg:mt-32">
+            <div className="mb-8 max-w-2xl space-y-2">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400">
+                How it works
+              </p>
+              <h2 id="how-heading" className="text-3xl font-bold tracking-tight text-zinc-50">
+                Three steps, under ten seconds
+              </h2>
+            </div>
+
+            <ol className="relative grid gap-4 md:grid-cols-3">
+              {STEPS.map((s) => (
+                <li key={s.n} className="studio-card relative rounded-2xl p-6">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-cyan-400/35 bg-cyan-400/10 font-mono text-xs font-bold text-cyan-200">
+                      {s.n}
+                    </span>
+                    <div
+                      aria-hidden="true"
+                      className="hidden h-px flex-1 bg-gradient-to-r from-cyan-400/30 to-transparent md:block"
+                    />
+                  </div>
+                  <h3 className="mt-4 text-lg font-semibold tracking-tight text-zinc-50">
+                    <span className="sr-only">Step {s.n}: </span>
+                    {s.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-zinc-400">{s.body}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {/* Formats comparison table */}
+          <section id="formats" aria-labelledby="formats-heading" className="mt-24 scroll-mt-24 lg:mt-32">
+            <div className="mb-8 max-w-2xl space-y-2">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-cyan-400">
+                Export formats
+              </p>
+              <h2 id="formats-heading" className="text-3xl font-bold tracking-tight text-zinc-50">
+                Pick the right format for the job
+              </h2>
+              <p className="text-sm leading-6 text-zinc-400 sm:text-base">
+                Every format renders from the exact live preview settings. Missing codecs display a clear, actionable
+                message.
+              </p>
+            </div>
+
+            <div className="studio-card overflow-x-auto rounded-2xl">
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <caption className="sr-only">
+                  Comparison of ASCII Gaze export formats, best uses and requirements
+                </caption>
+                <thead>
+                  <tr className="border-b border-white/[0.08] bg-white/[0.02] text-[11px] uppercase tracking-[0.16em] text-zinc-400">
+                    <th scope="col" className="px-5 py-4 font-semibold">
+                      Format
                     </th>
-                    <td className="px-5 py-4 align-top leading-6 text-zinc-300">{f.best}</td>
-                    <td className="px-5 py-4 align-top leading-6 text-zinc-500">{f.note}</td>
+                    <th scope="col" className="px-5 py-4 font-semibold">
+                      Strength
+                    </th>
+                    <th scope="col" className="px-5 py-4 font-semibold">
+                      Best for
+                    </th>
+                    <th scope="col" className="px-5 py-4 font-semibold">
+                      Good to know
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {FORMAT_GUIDE.map((f) => (
+                    <tr
+                      key={f.name}
+                      className="border-b border-white/[0.06] transition-colors last:border-0 hover:bg-white/[0.025]"
+                    >
+                      <th scope="row" className="whitespace-nowrap px-5 py-4 align-top font-semibold text-zinc-100">
+                        {f.name}
+                      </th>
+                      <td className="whitespace-nowrap px-5 py-4 align-top">
+                        <span className="rounded-md border border-cyan-400/25 bg-cyan-400/10 px-2 py-0.5 font-mono text-[11px] text-cyan-200">
+                          {f.badge}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 align-top leading-6 text-zinc-300">{f.best}</td>
+                      <td className="px-5 py-4 align-top leading-6 text-zinc-500">{f.note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Docs & FAQ */}
+          <div className="mt-24 lg:mt-32">
+            <Docs />
           </div>
-        </section>
 
-        {/* Docs (format guide, tips, CLI, FAQ) */}
-        <div className="mt-20 lg:mt-28">
-          <Docs />
-        </div>
-
-        {/* Final CTA */}
-        <section
-          aria-labelledby="cta-heading"
-          className="mt-20 overflow-hidden rounded-3xl border border-cyan-500/25 bg-gradient-to-br from-cyan-500/15 via-zinc-950 to-zinc-950 p-8 text-center sm:p-12 lg:mt-28"
-        >
-          <h2 id="cta-heading" className="mx-auto max-w-2xl text-3xl font-bold tracking-tight text-zinc-50">
-            Ready to turn a clip into ASCII?
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base">
-            Load the sample or drop in your own video. It takes seconds, costs nothing, and nothing leaves your browser.
-          </p>
-          <a
-            href="#studio"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-cyan-400 px-7 py-3 text-sm font-semibold text-zinc-950 shadow-lg shadow-cyan-500/20 transition hover:-translate-y-px hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+          {/* Final CTA */}
+          <section
+            aria-labelledby="cta-heading"
+            className="relative mt-24 overflow-hidden rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/15 via-[#0b0e14] to-emerald-500/10 p-8 text-center shadow-2xl shadow-black/40 sm:p-12 lg:mt-32"
           >
-            Open the studio
-            <span aria-hidden="true">→</span>
-          </a>
-        </section>
+            <div aria-hidden="true" className="bg-grid-fade pointer-events-none absolute inset-0 opacity-40" />
+            <div className="relative mx-auto max-w-2xl">
+              <h2 id="cta-heading" className="text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
+                Ready to render your clip?
+              </h2>
+              <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-zinc-300 sm:text-base">
+                Load the sample or drop your own video. Instant preview, five export formats, zero uploads.
+              </p>
+              <a
+                href="#studio"
+                className="mt-7 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 px-7 py-3 text-sm font-semibold text-zinc-950 shadow-[0_14px_34px_-12px_rgba(34,211,238,0.7)] transition hover:from-cyan-300 hover:to-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              >
+                Open the studio
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </section>
+        </div>
       </main>
 
-      <footer data-site-footer className="border-t border-zinc-800/80 bg-zinc-950/60">
-        <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
+      <footer data-site-footer className="border-t border-white/[0.08] bg-[#050608]/90">
+        <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
           <div className="space-y-3">
             <p className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 font-mono text-lg font-bold text-cyan-300"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/35 bg-cyan-400/10 font-mono text-lg font-bold text-cyan-200"
               >
                 @
               </span>
@@ -372,8 +368,7 @@ export default function Home() {
               </span>
             </p>
             <p className="max-w-sm text-sm leading-6 text-zinc-500">
-              A free, private, client-side ASCII video studio. Decode, render and export in your browser — no uploads,
-              ever.
+              Free, private, open-source ASCII video studio. Decode, preview, and export locally inside your browser.
             </p>
           </div>
           <nav aria-label="Product">
@@ -383,7 +378,7 @@ export default function Home() {
                 <li key={item.href}>
                   <a
                     href={item.href}
-                    className="text-zinc-400 transition hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 rounded"
+                    className="rounded text-zinc-400 transition hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
                   >
                     {item.label}
                   </a>
@@ -399,7 +394,7 @@ export default function Home() {
                   href={REPO}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 text-zinc-400 transition hover:text-cyan-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                  className="inline-flex items-center gap-2 rounded text-zinc-400 transition hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
                 >
                   <GithubMark className="h-3.5 w-3.5" /> Source code on GitHub
                 </a>
@@ -409,7 +404,7 @@ export default function Home() {
                   href={`${REPO}#usage`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-zinc-400 transition hover:text-cyan-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                  className="rounded text-zinc-400 transition hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
                 >
                   CLI usage
                 </a>
@@ -419,7 +414,7 @@ export default function Home() {
                   href={`${REPO}#requirements`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-zinc-400 transition hover:text-cyan-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                  className="rounded text-zinc-400 transition hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
                 >
                   Requirements
                 </a>
@@ -427,7 +422,7 @@ export default function Home() {
               <li>
                 <a
                   href="#docs"
-                  className="text-zinc-400 transition hover:text-cyan-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+                  className="rounded text-zinc-400 transition hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
                 >
                   Docs &amp; FAQ
                 </a>
@@ -435,15 +430,14 @@ export default function Home() {
             </ul>
           </nav>
         </div>
-        <div className="border-t border-zinc-800/80">
+        <div className="border-t border-white/[0.06]">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-5 text-xs leading-5 text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <p>
-              © {new Date().getFullYear()} ASCII Gaze contributors. MP4 export needs WebCodecs + H.264; WebM needs
-              MediaRecorder.
+              © {new Date().getFullYear()} ASCII Gaze contributors. MP4 uses WebCodecs + H.264; WebM uses MediaRecorder.
             </p>
             <a
               href="#top"
-              className="shrink-0 text-cyan-300 underline decoration-cyan-300/30 underline-offset-4 hover:text-cyan-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+              className="shrink-0 rounded text-cyan-300 underline decoration-cyan-300/30 underline-offset-4 hover:text-cyan-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
             >
               Back to top ↑
             </a>

@@ -18,6 +18,13 @@ htmlcov/
 
 # Secrets and local config
 .env
+.env.*
+!.env.example
+
+# Node / Netlify / local tool caches
+.netlify/
+.pnpm-store/
+*.log
 
 # Editors and OS
 .vscode/
