@@ -1,6 +1,10 @@
 # ASCII Gaze Studio
 
+[![Netlify Status](https://api.netlify.com/api/v1/badges/9d63d4e8-312e-4803-a96b-51fa33f465ea/deploy-status)](https://app.netlify.com/projects/ascii-gaze/deploys)
+
 Client-side Next.js web studio for ASCII Gaze. Upload a video (or use the bundled sample), an image, or text, tune ASCII rendering (defaults: 180 columns, 30 fps), preview live, and export as GIF, MP4, WebM, PNG, or a sprite sheet. All processing runs in the browser; your video, image or text never leaves the page.
+
+**Drop a clip, an image, or some text [ascii-gaze.surge.sh](https://ascii-gaze.surge.sh) Mirror Link : [Netlify](https://ascii-gaze.netlify.app)**
 
 ## Stack
 

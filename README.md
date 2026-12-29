@@ -1,8 +1,12 @@
 
 # ascii-gaze
 
+[![Netlify Status](https://api.netlify.com/api/v1/badges/9d63d4e8-312e-4803-a96b-51fa33f465ea/deploy-status)](https://app.netlify.com/projects/ascii-gaze/deploys)
+
 Play a local video, image or text as ASCII art in your terminal, in 24-bit color or monochrome.
 Built for Windows Terminal and modern Windows CMD.
+
+**Drop a clip, an image, or some text [ascii-gaze.surge.sh](https://ascii-gaze.surge.sh) Mirror Link : [Netlify](https://ascii-gaze.netlify.app)**
 
 ## Preview
 
